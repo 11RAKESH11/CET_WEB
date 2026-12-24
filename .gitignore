@@ -1,0 +1,25 @@
+node_modules/
+.next/
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
+test-results/
+playwright-report/
+coverage/
+*.log
+
+# Keys, database copies and personal settings
+*.pem
+*.key
+*.dump
+*.sql.gz
+.claude/settings.local.json
+.claude/worktrees/
+
+# Computer and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

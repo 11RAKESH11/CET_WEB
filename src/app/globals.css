@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #17262b;
+  --color-soft: #52646a;
+  --color-line: #d5dfe0;
+  --color-paper: #f4f7f6;
+  --color-brand: #0b5f5a;
+  --color-brand-dark: #084843;
+  --color-tint: #e1efed;
+  --color-bad: #a3281d;
+  --color-bad-tint: #fbeae7;
+}
+@layer base {
+  :root { color-scheme: light; }
+  body { @apply bg-paper text-ink antialiased; font-family: system-ui, "Segoe UI", Roboto, sans-serif; }
+  h1 { @apply text-2xl font-semibold tracking-tight text-balance; }
+  h2 { @apply text-lg font-semibold; }
+  :focus-visible { outline: 3px solid var(--color-brand); outline-offset: 2px; }
+  summary { cursor: pointer; }
+}
+@layer components {
+  .card { @apply rounded-lg border border-line bg-white p-4 sm:p-5; }
+  .btn { @apply inline-flex min-h-11 items-center justify-center rounded-md bg-brand px-4 font-medium text-white hover:bg-brand-dark disabled:opacity-60; }
+  .btn-quiet { @apply inline-flex min-h-11 items-center justify-center rounded-md border border-line bg-white px-4 font-medium text-ink hover:border-brand disabled:opacity-60; }
+  .input { @apply block min-h-11 w-full rounded-md border border-[#93a5a9] bg-white px-3 text-base; }
+  .label { @apply mb-1 block text-sm font-medium; }
+  .link { @apply font-medium text-brand underline underline-offset-2; }
+  .tag { @apply inline-block rounded bg-tint px-2 py-0.5 text-sm text-brand-dark; }
+  .tag-bad { @apply inline-block rounded bg-bad-tint px-2 py-0.5 text-sm text-bad; }
+}
+.content { overflow-wrap: anywhere; }
+.content p + p, .content p + ul, .content p + ol, .content table { margin-top: 0.5rem; }
+.content ul { list-style: disc; padding-left: 1.25rem; }
+.content ol { list-style: decimal; padding-left: 1.25rem; }
+.content th, .content td { border: 1px solid var(--color-line); padding: 0.25rem 0.75rem; text-align: left; }
+.content table { display: block; max-width: 100%; overflow-x: auto; }
+.content img { max-width: 100%; max-height: 20rem; margin-top: 0.5rem; }
+/* Long equations scroll inside their own box, never the whole page. */
+.content .katex { display: inline-block; max-width: 100%; overflow-x: auto; overflow-y: hidden; vertical-align: middle; }
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
+  /* With login slips on screen, print only the slips. */
+  body:has(.slips) :not(:has(.slips), .slips, .slips *) { display: none !important; }
+  .slip { break-inside: avoid; }
+}

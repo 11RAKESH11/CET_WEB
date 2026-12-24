@@ -1,0 +1,37 @@
+{$DOMAIN} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	request_body {
+		max_size 10MB
+	}
+	@static {
+		path /_next/static/*
+		file
+	}
+	root * /srv
+	handle @static {
+		header Cache-Control "public, max-age=31536000, immutable"
+		header X-Content-Type-Options nosniff
+		file_server {
+			precompressed gzip
+		}
+	}
+	handle {
+		reverse_proxy {
+			dynamic a app 3000 {
+				refresh 5s
+			}
+			lb_policy least_conn
+			lb_try_duration 10s
+			fail_duration 5s
+		}
+	}
+	log {
+		output stdout
+		format filter {
+			request>headers delete
+			resp_headers delete
+			request>uri regexp \?.* ""
+		}
+	}
+}

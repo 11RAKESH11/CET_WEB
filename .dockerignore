@@ -1,0 +1,11 @@
+.git
+.claude
+.next
+node_modules
+test-results
+tests
+deploy
+!deploy/Caddyfile
+.env
+*.md
+*.tsbuildinfo

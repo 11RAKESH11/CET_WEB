@@ -1,0 +1,96 @@
+# The whole platform on one server. See LAUNCH.md.
+name: cet
+x-app: &app
+  image: cet-app
+  build: { context: .., target: app }
+  restart: unless-stopped
+x-db-env: &db-env
+  DB_HOST: db
+  DB_PORT: 5432
+  DB_NAME: cet
+  DB_APP_PASSWORD: ${DB_APP_PASSWORD:?missing in deploy/.env}
+  DB_PLATFORM_PASSWORD: ${DB_PLATFORM_PASSWORD:?missing in deploy/.env}
+x-logs: &logs
+  driver: json-file
+  options: { max-size: 20m, max-file: "10" }
+
+services:
+  web:
+    image: cet-web
+    build: { context: .., target: web }
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment: { DOMAIN: "${DOMAIN:?missing in deploy/.env}" }
+    volumes: ["certificates:/data"]
+    depends_on: { app: { condition: service_healthy } }
+    logging: *logs
+
+  app:
+    <<: *app
+    # Copies of the app. One uses one processor core; keep at least one core for the database.
+    deploy: { replicas: "${APP_COPIES:-3}" }
+    environment:
+      <<: *db-env
+      AI_MONTHLY_BUDGET_USD: ${AI_MONTHLY_BUDGET_USD:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      PRIVACY_EMAIL: ${PRIVACY_EMAIL:-}
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health/app"]
+      interval: 10s
+      timeout: 6s
+      retries: 5
+      start_period: 30s
+    logging: *logs
+
+  # Updates the database, then stops. The only one that has the owner's password.
+  migrate:
+    <<: *app
+    restart: "no"
+    command: ["npm", "run", "db:migrate"]
+    environment: { <<: *db-env, DB_OWNER_PASSWORD: "${DB_OWNER_PASSWORD:?missing in deploy/.env}" }
+    depends_on: { db: { condition: service_healthy } }
+
+  # Has no port on the internet.
+  db:
+    image: cet-db
+    build: db
+    restart: unless-stopped
+    shm_size: 512m
+    stop_grace_period: 2m
+    environment: &db-server
+      POSTGRES_USER: cet_owner
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD}
+      POSTGRES_DB: cet
+      DB_MEMORY: ${DB_MEMORY:-1GB}
+      DB_CACHE: ${DB_CACHE:-3GB}
+      PGBACKREST_PG1_PATH: /var/lib/postgresql/data
+      PGBACKREST_PG1_USER: cet_owner
+      PGBACKREST_PG1_DATABASE: cet
+      PGBACKREST_LOG_LEVEL_FILE: "off"
+      PGBACKREST_LOG_LEVEL_CONSOLE: warn
+      PGBACKREST_ARCHIVE_ASYNC: "y"
+      PGBACKREST_PROCESS_MAX: 2
+      PGBACKREST_START_FAST: "y"
+      PGBACKREST_REPO1_TYPE: s3
+      PGBACKREST_REPO1_PATH: /cet
+      PGBACKREST_REPO1_S3_BUCKET: ${BACKUP_BUCKET:?missing in deploy/.env}
+      PGBACKREST_REPO1_S3_ENDPOINT: ${BACKUP_ENDPOINT:?missing in deploy/.env}
+      PGBACKREST_REPO1_S3_REGION: ${BACKUP_REGION:?missing in deploy/.env}
+      PGBACKREST_REPO1_S3_KEY: ${BACKUP_KEY:?missing in deploy/.env}
+      PGBACKREST_REPO1_S3_KEY_SECRET: ${BACKUP_KEY_SECRET:?missing in deploy/.env}
+      PGBACKREST_REPO1_CIPHER_TYPE: aes-256-cbc
+      PGBACKREST_REPO1_CIPHER_PASS: ${BACKUP_PASSWORD:?missing in deploy/.env}
+      # Four full weeks, so any minute of the last 4 to 5 weeks can be brought back.
+      PGBACKREST_REPO1_RETENTION_FULL: 4
+    volumes: ["dbdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U cet_owner -d cet"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+    logging: *logs
+
+volumes:
+  dbdata:
+  certificates:
